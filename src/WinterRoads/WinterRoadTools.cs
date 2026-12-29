@@ -5,7 +5,7 @@ using ModelContextProtocol.Server;
 namespace WinterRoads;
 
 public record BorderWaitResult(
-    string Direction, int Matched, List<BorderWait> Crossings, DateTimeOffset FetchedAt,
+    int Matched, List<BorderWait> Crossings, DateTimeOffset FetchedAt,
     string? Warning, string Note, string Attribution);
 
 public record RoadResult(
@@ -13,23 +13,56 @@ public record RoadResult(
     string? Warning, string Note, string Attribution);
 
 [McpServerToolType]
-public class WinterRoadTools(BorderWaitService border, RoadConditionService roads)
+public class WinterRoadTools(BorderWaitService intoCanada, UsBorderWaitService intoUs, RoadConditionService roads)
 {
     [McpServerTool(Name = "get_border_waits", ReadOnly = true, OpenWorld = true, UseStructuredContent = true)]
-    [Description("Current waits to ENTER CANADA from the US by land at the busiest crossings, for travellers and commercial trucks. Does not cover waits to enter the US.")]
+    [Description("Current waits at Canada-US land crossings, in both directions: entering Canada and entering the US. Covers travellers and commercial trucks. Each result says its Direction.")]
     public async Task<BorderWaitResult> GetBorderWaits(
+        [Description("'canada' for waits entering Canada, 'us' for waits entering the US. Leave out for both.")] string? direction = null,
         [Description("Part of a crossing or town name on either side, such as 'Peace Bridge', 'Surrey' or 'Detroit'. Leave out for all.")] string? crossing = null,
         [Description("Two-letter Canadian province, such as BC, ON or QC. Leave out for all.")] string? province = null,
         CancellationToken ct = default)
     {
-        var feed = await Load(() => border.GetAsync(ct));
-        var matches = feed.Data
+        var (toCanada, toUs) = Text.Normalize(direction) switch
+        {
+            "" or "both" => (true, true),
+            "canada" or "ca" or "entering canada" => (true, false),
+            "us" or "usa" or "united states" or "entering the us" => (false, true),
+            _ => throw new McpException("Direction must be 'canada' or 'us'. Leave it out for both."),
+        };
+
+        // Start both downloads before waiting for either.
+        var sources = new List<Task<Feed<List<BorderWait>>>>();
+        if (toCanada) sources.Add(Load(() => intoCanada.GetAsync(ct)));
+        if (toUs) sources.Add(Load(() => intoUs.GetAsync(ct)));
+
+        // If only one of two sources is down, still answer with the other and say what is missing.
+        var feeds = new List<Feed<List<BorderWait>>>();
+        var warnings = new List<string>();
+        McpException? error = null;
+        foreach (var source in sources)
+        {
+            try
+            {
+                var feed = await source;
+                feeds.Add(feed);
+                if (feed.Warning is not null) warnings.Add(feed.Warning);
+            }
+            catch (McpException ex)
+            {
+                error = ex;
+                warnings.Add(ex.Message);
+            }
+        }
+        if (feeds.Count == 0) throw error!;
+
+        var matches = feeds.SelectMany(f => f.Data)
             .Where(w => string.IsNullOrWhiteSpace(crossing) || Text.Contains($"{w.Crossing} {w.Location}", crossing))
             .Where(w => string.IsNullOrWhiteSpace(province) || w.Province.Equals(province.Trim(), StringComparison.OrdinalIgnoreCase))
             .ToList();
-        return new("Entering Canada", matches.Count, matches, feed.FetchedAt, feed.Warning,
-            "Waits are estimates. Null minutes mean the feed gives no number, not that there is no wait. AgeMinutes is how old each crossing's report is; reports can be hours old. A crossing that is missing here is not in the feed.",
-            "Contains information licensed under the Open Government Licence - Canada (Canada Border Services Agency).");
+        return new(matches.Count, matches, feeds.Min(f => f.FetchedAt), warnings.Count > 0 ? string.Join(" ", warnings) : null,
+            "Waits are estimates for standard lanes, not NEXUS or FAST. Null minutes mean the feed gives no number, not that there is no wait. AgeMinutes is how old each report is; reports can be hours old. The two countries can name the same crossing differently. A crossing that is missing here is not in the feed.",
+            "Entering Canada: contains information licensed under the Open Government Licence - Canada (Canada Border Services Agency). Entering the US: U.S. Customs and Border Protection. Neither agency endorses this tool.");
     }
 
     [McpServerTool(Name = "get_road_conditions", ReadOnly = true, OpenWorld = true, UseStructuredContent = true)]

@@ -4,7 +4,7 @@ A small MCP server in C# that lets an AI app answer "can I drive there today?" f
 
 | Tool | What it answers |
 | --- | --- |
-| `get_border_waits` | Waits to enter Canada from the US by land, for travellers and trucks |
+| `get_border_waits` | Waits at Canada-US land crossings in both directions, for travellers and trucks |
 | `get_road_conditions` | Highway reports for BC (closures, incidents, winter conditions) and Quebec (winter surface and visibility) |
 
 No API key is needed. Each source is downloaded at most once every five minutes.
@@ -37,7 +37,8 @@ To run it over HTTP instead, use `dotnet publish/WinterRoads.dll --http`. The ad
 
 ## Limits
 
-- It covers waits entering Canada only. The Canadian feed has no US-bound waits.
+- Border waits are for standard lanes, not NEXUS or FAST.
+- The US feed gives a time but no date, so a US report over a day old looks newer than it is.
 - DriveBC lists events. Check whether a closure is marked as closed now, closed at set hours, or planned. No report for a road does not mean the road is clear.
 - Quebec data covers winter surface and visibility, not closures or accidents.
 - Check official sources before you drive.
@@ -49,5 +50,6 @@ To run it over HTTP instead, use `dotnet publish/WinterRoads.dll --http`. The ad
 ## Data sources
 
 - Contains information licensed under the [Open Government Licence - Canada](https://open.canada.ca/en/open-government-licence-canada): [CBSA border wait times](https://open.canada.ca/data/en/dataset/d4a716f5-a2fc-4c3c-88ed-451fe05900e4).
+- [US Customs and Border Protection border wait times](https://catalog.data.gov/dataset/cbp-border-wait-times), listed as a US government work.
 - Contains information licensed under the Open Government Licence - British Columbia: [DriveBC Open511](https://api.open511.gov.bc.ca/help).
 - Ministère des Transports et de la Mobilité durable du Québec, [winter road conditions](https://www.donneesquebec.ca/recherche/dataset/condition-routiere-hivernale-du-reseau-routier-mtq), CC BY 4.0.

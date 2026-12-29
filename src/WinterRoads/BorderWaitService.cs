@@ -3,7 +3,7 @@ using System.Globalization;
 namespace WinterRoads;
 
 public record BorderWait(
-    string Crossing, string Location, string Province,
+    string Direction, string Crossing, string Location, string Province,
     string TravellerWait, int? TravellerMinutes,
     string CommercialWait, int? CommercialMinutes,
     string LastUpdated, int? AgeMinutes);
@@ -11,6 +11,7 @@ public record BorderWait(
 /// <summary>Waits to enter Canada, from the Canada Border Services Agency (CBSA) feed.</summary>
 public class BorderWaitService(HttpClient http, FeedCache cache, TimeProvider clock)
 {
+    public const string Direction = "Entering Canada";
     public const string Url = "https://www.cbsa-asfc.gc.ca/bwt-taf/bwt-eng.csv";
 
     public async Task<Feed<List<BorderWait>>> GetAsync(CancellationToken ct)
@@ -39,7 +40,7 @@ public class BorderWaitService(HttpClient http, FeedCache cache, TimeProvider cl
         var last = new[] { name, location, updated, commercial, travellers }.Max();
 
         var waits = lines.Skip(1).Select(Split).Where(c => c.Length > last).Select(c => new BorderWait(
-            c[name], c[location], Province(c[location]),
+            Direction, c[name], c[location], Province(c[location]),
             c[travellers], Minutes(c[travellers]),
             c[commercial], Minutes(c[commercial]),
             c[updated], null)).ToList();
@@ -68,7 +69,8 @@ public class BorderWaitService(HttpClient http, FeedCache cache, TimeProvider cl
         return found ? total : null;
     }
 
-    private static readonly Dictionary<string, double> Zones = new()
+    // Hours from UTC. .NET does not parse these abbreviations.
+    internal static readonly Dictionary<string, double> Zones = new()
     {
         ["NST"] = -3.5, ["NDT"] = -2.5, ["AST"] = -4, ["ADT"] = -3, ["EST"] = -5, ["EDT"] = -4,
         ["CST"] = -6, ["CDT"] = -5, ["MST"] = -7, ["MDT"] = -6, ["PST"] = -8, ["PDT"] = -7,
