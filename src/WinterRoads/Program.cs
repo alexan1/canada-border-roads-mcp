@@ -34,6 +34,7 @@ static IMcpServerBuilder AddServices(IServiceCollection services)
     services.AddSingleton(_ => new HttpClient { Timeout = TimeSpan.FromSeconds(30) });
     services.AddSingleton<FeedCache>();
     services.AddSingleton<BorderWaitService>();
+    services.AddSingleton<UsBorderWaitService>();
     services.AddSingleton<RoadConditionService>();
     return services.AddMcpServer().WithTools<WinterRoadTools>();
 }
