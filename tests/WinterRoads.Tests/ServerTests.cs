@@ -40,6 +40,9 @@ public class ServerTests
            "passenger_vehicle_lanes":{"standard_lanes":{"update_time":"At 11:00 pm EST","operational_status":"Update Pending","delay_minutes":""}}},
           {"port_number":"999999","border":"Canadian Border","port_name":"Newtown","crossing_name":"",
            "commercial_vehicle_lanes":{"standard_lanes":{}},"passenger_vehicle_lanes":{"standard_lanes":{}}},
+          {"port_number":"380001","border":"Canadian Border","port_name":"Detroit","crossing_name":"Ambassador Bridge",
+           "commercial_vehicle_lanes":{"standard_lanes":{"update_time":"At 7:00 pm EST","operational_status":"delay","delay_minutes":"20"}},
+           "passenger_vehicle_lanes":{"standard_lanes":{"update_time":"At 9:00 pm EST","operational_status":"no delay","delay_minutes":"5"}}},
           {"port_number":"250401","border":"Mexican Border","port_name":"San Ysidro","crossing_name":""}
         ]
         """;
@@ -108,9 +111,10 @@ public class ServerTests
     public async Task Us_skips_mexico_keeps_unknown_ports_and_dates_old_reports_to_yesterday()
     {
         var waits = (await _tools.GetBorderWaits("us")).Crossings;
-        Assert.Equal(["Peace Arch", "Highgate Springs", "Newtown"], waits.Select(w => w.Crossing));
+        Assert.Equal(["Peace Arch", "Highgate Springs", "Newtown", "Ambassador Bridge"], waits.Select(w => w.Crossing));
         Assert.Equal((null, "Update Pending", 0), (waits[1].TravellerMinutes, waits[1].TravellerWait, waits[1].CommercialMinutes));
         Assert.Equal("2026-12-20 23:00 EST", waits[1].LastUpdated); // it is 21:52 EST on the 21st
+        Assert.Equal("2026-12-21 19:00 EST", waits[3].LastUpdated); // the older of cars and trucks
         Assert.Equal((null, null), (waits[2].TravellerMinutes, waits[2].AgeMinutes));
     }
 

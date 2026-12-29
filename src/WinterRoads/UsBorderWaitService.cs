@@ -51,14 +51,13 @@ public class UsBorderWaitService(HttpClient http, FeedCache cache, TimeProvider 
             var canada = CanadianSide.GetValueOrDefault(Str(port, "port_number"), "");
             var cars = port.GetProperty("passenger_vehicle_lanes").GetProperty("standard_lanes");
             var trucks = port.GetProperty("commercial_vehicle_lanes").GetProperty("standard_lanes");
-            var carTime = Str(cars, "update_time");
 
             waits.Add(new BorderWait(
                 Direction, crossing == "" ? town : crossing,
                 canada == "" ? town : $"{canada}/{town}",
                 canada.Split(',')[^1].Trim(),
                 Wait(cars), Minutes(cars), Wait(trucks), Minutes(trucks),
-                Timestamp(carTime != "" ? carTime : Str(trucks, "update_time"), now), null));
+                Oldest(Str(cars, "update_time"), Str(trucks, "update_time"), now), null));
         }
         return waits.Count > 0 ? waits : throw new FormatException("The US border feed has no Canadian crossings.");
     }
@@ -75,6 +74,11 @@ public class UsBorderWaitService(HttpClient http, FeedCache cache, TimeProvider 
             { } minutes => $"{minutes} minutes",
             null => Str(lanes, "operational_status") is { Length: > 0 } status ? status : "Unknown",
         };
+
+    /// <summary>Cars and trucks can be reported at different times. The older one is used, so neither looks newer than it is.</summary>
+    private static string Oldest(string cars, string trucks, DateTimeOffset now) =>
+        new[] { cars, trucks }.Where(t => t != "").Select(t => Timestamp(t, now))
+            .MaxBy(t => BorderWaitService.Age(t, now) ?? -1) ?? "";
 
     /// <summary>
     /// Turns "At 4:57 pm EST" into "2026-12-29 16:57 EST". The feed gives no date, so this uses the
