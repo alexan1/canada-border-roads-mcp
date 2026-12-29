@@ -2,7 +2,7 @@ using System.ComponentModel;
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
 
-namespace WinterRoads;
+namespace BorderRoads;
 
 public record BorderWaitResult(
     int Matched, List<BorderWait> Crossings, DateTimeOffset FetchedAt,
@@ -13,7 +13,7 @@ public record RoadResult(
     string? Warning, string Note, string Attribution);
 
 [McpServerToolType]
-public class WinterRoadTools(BorderWaitService intoCanada, UsBorderWaitService intoUs, RoadConditionService roads)
+public class BorderRoadTools(BorderWaitService intoCanada, UsBorderWaitService intoUs, RoadConditionService roads)
 {
     [McpServerTool(Name = "get_border_waits", ReadOnly = true, OpenWorld = true, UseStructuredContent = true)]
     [Description("Current waits at Canada-US land crossings, in both directions: entering Canada and entering the US. Covers travellers and commercial trucks. Each result says its Direction.")]

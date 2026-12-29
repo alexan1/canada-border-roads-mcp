@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace WinterRoads;
+namespace BorderRoads;
 
 public record BorderWait(
     string Direction, string Crossing, string Location, string Province,

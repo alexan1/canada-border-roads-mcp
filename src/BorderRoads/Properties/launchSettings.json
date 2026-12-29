@@ -1,6 +1,6 @@
 {
   "profiles": {
-    "WinterRoads": {
+    "BorderRoads": {
       "commandName": "Project",
       "launchBrowser": true,
       "environmentVariables": {

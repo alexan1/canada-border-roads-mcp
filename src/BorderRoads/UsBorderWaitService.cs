@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 
-namespace WinterRoads;
+namespace BorderRoads;
 
 /// <summary>Waits to enter the US from Canada, from the US Customs and Border Protection (CBP) feed.</summary>
 public class UsBorderWaitService(HttpClient http, FeedCache cache, TimeProvider clock)

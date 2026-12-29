@@ -1,4 +1,4 @@
-# Canada winter roads MCP server
+# Canada border and roads MCP server
 
 A small MCP server in C# that lets an AI app answer "can I drive there today?" from official Canadian data.
 
@@ -13,22 +13,22 @@ No API key is needed. Each source is downloaded at most once every five minutes.
 
 You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). In this folder:
 
-    dotnet publish src/WinterRoads -c Release -o publish
+    dotnet publish src/BorderRoads -c Release -o publish
 
 Then add the server to your AI app. For Claude Desktop, open Settings > Developer > Edit Config, add this with your own full path, and restart the app:
 
     {
       "mcpServers": {
-        "winter-roads": {
+        "border-roads": {
           "command": "dotnet",
-          "args": ["C:\\path\\to\\canada-winter-roads-mcp\\publish\\WinterRoads.dll"]
+          "args": ["C:\\path\\to\\canada-border-roads-mcp\\publish\\BorderRoads.dll"]
         }
       }
     }
 
 Try asking: "How long is the wait at the Peace Bridge?" or "How is Highway 1 in BC right now?"
 
-To run it over HTTP instead, use `dotnet publish/WinterRoads.dll --http`. The address is `http://localhost:5000/mcp`.
+To run it over HTTP instead, use `dotnet publish/BorderRoads.dll --http`. The address is `http://localhost:5000/mcp`.
 
 ## Before hosting it publicly
 
