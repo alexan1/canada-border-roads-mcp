@@ -1,7 +1,7 @@
 using System.Net;
 using ModelContextProtocol;
 using ModelContextProtocol.Client;
-using WinterRoads;
+using BorderRoads;
 
 public class ServerTests
 {
@@ -68,7 +68,7 @@ public class ServerTests
 
     private readonly Stub _stub = new();
     private readonly Clock _clock = new();
-    private readonly WinterRoadTools _tools;
+    private readonly BorderRoadTools _tools;
 
     public ServerTests()
     {
@@ -191,7 +191,7 @@ public class ServerTests
         await using var client = await McpClient.CreateAsync(new StdioClientTransport(new()
         {
             Command = "dotnet",
-            Arguments = [typeof(WinterRoadTools).Assembly.Location],
+            Arguments = [typeof(BorderRoadTools).Assembly.Location],
         }));
         Assert.Equal(["get_border_waits", "get_road_conditions"], (await client.ListToolsAsync()).Select(t => t.Name).Order());
     }

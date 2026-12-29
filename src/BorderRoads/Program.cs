@@ -1,4 +1,4 @@
-using WinterRoads;
+using BorderRoads;
 
 // Default: stdio, for a desktop AI app that starts the server itself.
 // With --http: a stateless HTTP server at /mcp.
@@ -36,5 +36,5 @@ static IMcpServerBuilder AddServices(IServiceCollection services)
     services.AddSingleton<BorderWaitService>();
     services.AddSingleton<UsBorderWaitService>();
     services.AddSingleton<RoadConditionService>();
-    return services.AddMcpServer().WithTools<WinterRoadTools>();
+    return services.AddMcpServer().WithTools<BorderRoadTools>();
 }

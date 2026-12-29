@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
-namespace WinterRoads;
+namespace BorderRoads;
 
 /// <param name="Closure">
 /// Null if no closure is reported. Otherwise "closed now", "planned" (has not started),

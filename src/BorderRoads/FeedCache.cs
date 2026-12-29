@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 
-namespace WinterRoads;
+namespace BorderRoads;
 
 /// <summary>A downloaded feed. Warning is set when it is an old copy because the source failed.</summary>
 public record Feed<T>(T Data, DateTimeOffset FetchedAt, string? Warning = null);
