@@ -1,0 +1,42 @@
+# Publishes the package to nuget.org. Start it by hand: Actions > Publish to NuGet > Run workflow.
+# It publishes the Version in BorderRoads.csproj, so raise that (and .mcp/server.json) first.
+name: Publish to NuGet
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: publish
+
+jobs:
+  publish:
+    # A published version can't be deleted, so publish only merged code.
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write # lets nuget.org check that this workflow is asking, so no API key is stored
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Check that server.json has the package version
+        run: |
+          version=$(dotnet msbuild src/BorderRoads -getProperty:Version)
+          jq -e --arg v "$version" '.version == $v and .packages[0].version == $v' src/BorderRoads/.mcp/server.json \
+            || { echo "::error::Both versions in .mcp/server.json must be $version"; exit 1; }
+      - run: dotnet test
+      - run: dotnet pack src/BorderRoads -c Release -o artifacts
+      - name: Get a short-lived NuGet key
+        id: login
+        uses: NuGet/login@v1
+        with:
+          user: alexan1
+      - name: Publish
+        run: dotnet nuget push "artifacts/*.nupkg" --api-key "$NUGET_KEY" --source https://api.nuget.org/v3/index.json
+        env:
+          NUGET_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
