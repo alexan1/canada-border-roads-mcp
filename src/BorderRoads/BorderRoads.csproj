@@ -4,7 +4,29 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
+  <!-- NuGet package. When Version changes, change both versions in .mcp/server.json too. -->
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <PackAsTool>true</PackAsTool>
+    <PackageType>McpServer</PackageType>
+    <PackageId>CanadaBorderRoads.Mcp</PackageId>
+    <ToolCommandName>canada-border-roads-mcp</ToolCommandName>
+    <Version>1.0.0</Version>
+    <Authors>alexan1</Authors>
+    <Description>MCP server that gives AI apps current Canada-US border waits, and road conditions in British Columbia and Quebec, from official data. No API key needed.</Description>
+    <PackageTags>mcp;ai;canada;border;border-wait-times;roads;drivebc;quebec</PackageTags>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/alexan1/canada-border-roads-mcp</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/alexan1/canada-border-roads-mcp</RepositoryUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="ModelContextProtocol.AspNetCore" Version="2.5.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Already in the tool folder; without this it is packed twice more. -->
+    <Content Update="appsettings.json" Pack="false" />
+    <None Include="../../README.md" Pack="true" PackagePath="/" />
+    <None Include=".mcp/server.json" Pack="true" PackagePath="/.mcp/" />
   </ItemGroup>
 </Project>
