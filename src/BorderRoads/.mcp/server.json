@@ -1,0 +1,21 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-10-17/server.schema.json",
+  "name": "io.github.alexan1/canada-border-roads-mcp",
+  "description": "Canada-US border waits, and road conditions in BC and Quebec, from official data.",
+  "version": "1.0.0",
+  "packages": [
+    {
+      "registryType": "nuget",
+      "registryBaseUrl": "https://api.nuget.org",
+      "identifier": "CanadaBorderRoads.Mcp",
+      "version": "1.0.0",
+      "transport": { "type": "stdio" },
+      "packageArguments": [],
+      "environmentVariables": []
+    }
+  ],
+  "repository": {
+    "url": "https://github.com/alexan1/canada-border-roads-mcp",
+    "source": "github"
+  }
+}

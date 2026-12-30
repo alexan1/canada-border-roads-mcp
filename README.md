@@ -9,24 +9,28 @@ A small MCP server in C# that lets an AI app answer "can I drive there today?" f
 
 No API key is needed. Each source is downloaded at most once every five minutes.
 
-## Run it
+## Install
 
-You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). In this folder:
-
-    dotnet publish src/BorderRoads -c Release -o publish
-
-Then add the server to your AI app. For Claude Desktop, open Settings > Developer > Edit Config, add this with your own full path, and restart the app:
+You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). Add this to your AI app's MCP settings and restart the app. For Claude Desktop, that is Settings > Developer > Edit Config.
 
     {
       "mcpServers": {
         "border-roads": {
           "command": "dotnet",
-          "args": ["C:\\path\\to\\canada-border-roads-mcp\\publish\\BorderRoads.dll"]
+          "args": ["dnx", "CanadaBorderRoads.Mcp", "--yes"]
         }
       }
     }
 
+The first start downloads the package from NuGet, so it can take a little longer.
+
 Try asking: "How long is the wait at the Peace Bridge?" or "How is Highway 1 in BC right now?"
+
+## Run it from source
+
+    dotnet publish src/BorderRoads -c Release -o publish
+
+Then use `"args": ["C:\\path\\to\\canada-border-roads-mcp\\publish\\BorderRoads.dll"]` in the settings above.
 
 To run it over HTTP instead, use `dotnet publish/BorderRoads.dll --http`. The address is `http://localhost:5000/mcp`.
 
