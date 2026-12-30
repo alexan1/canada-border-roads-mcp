@@ -6,7 +6,6 @@
   "packages": [
     {
       "registryType": "nuget",
-      "registryBaseUrl": "https://api.nuget.org",
       "identifier": "CanadaBorderRoads.Mcp",
       "version": "1.0.0",
       "transport": { "type": "stdio" },
