@@ -57,3 +57,6 @@ To run it over HTTP instead, use `dotnet publish/BorderRoads.dll --http`. The ad
 - [US Customs and Border Protection border wait times](https://catalog.data.gov/dataset/cbp-border-wait-times), listed as a US government work.
 - Contains information licensed under the Open Government Licence - British Columbia: [DriveBC Open511](https://api.open511.gov.bc.ca/help).
 - Ministère des Transports et de la Mobilité durable du Québec, [winter road conditions](https://www.donneesquebec.ca/recherche/dataset/condition-routiere-hivernale-du-reseau-routier-mtq), CC BY 4.0.
+
+<!-- Lets the MCP Registry check who owns the NuGet package. -->
+<!-- mcp-name: io.github.alexan1/canada-border-roads-mcp -->
