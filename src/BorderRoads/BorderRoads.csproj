@@ -12,7 +12,8 @@
     <PackageId>CanadaBorderRoads.Mcp</PackageId>
     <ToolCommandName>canada-border-roads-mcp</ToolCommandName>
     <Version>1.0.0</Version>
-    <Authors>alexan1</Authors>
+    <Authors>Alexandre Konioukhov</Authors>
+    <Copyright>Copyright (c) 2026 Alexandre Konioukhov</Copyright>
     <Description>MCP server that gives AI apps current Canada-US border waits, and road conditions in British Columbia and Quebec, from official data. No API key needed.</Description>
     <PackageTags>mcp;ai;canada;border;border-wait-times;roads;drivebc;quebec</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
