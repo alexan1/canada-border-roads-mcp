@@ -38,6 +38,12 @@ public class FeedCache(TimeProvider clock)
                 entry.Feed = fresh;
                 return fresh;
             }
+            catch (StaleFeedException ex)
+            {
+                // The source works but its data is too old, so the last copy is too.
+                entry.Feed = null;
+                throw new FeedUnavailableException(key, ex);
+            }
             catch (Exception ex) when (!ct.IsCancellationRequested)
             {
                 if (cached is null || now - cached.FetchedAt > MaxStale)
