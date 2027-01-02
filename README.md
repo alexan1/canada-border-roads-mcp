@@ -11,20 +11,31 @@ No API key is needed. Each source is downloaded at most once every five minutes.
 
 ## Install
 
-You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). Add this to your AI app's MCP settings and restart the app. For Claude Desktop, that is Settings > Developer > Edit Config.
+You need the [.NET SDK](https://dotnet.microsoft.com/download), version 10 or later. Add this to your AI app's MCP settings and restart the app:
 
     {
       "mcpServers": {
         "border-roads": {
           "command": "dotnet",
-          "args": ["dnx", "CanadaBorderRoads.Mcp", "--yes"]
+          "args": ["dnx", "CanadaBorderRoads.Mcp@1.1.0", "--yes", "--allow-roll-forward"]
         }
       }
     }
 
+If the file already lists servers, add only the `border-roads` part. To find the file:
+
+- **Claude Desktop:** Settings > Developer > Edit Config.
+- **Google Antigravity:** Plugins > Installed > MCP Servers > Copy Config File Path.
+
 The first start downloads the package from NuGet, so it can take a little longer.
 
 Try asking: "How long is the wait at the Peace Bridge?" or "How is Highway 1 in BC right now?" or "Is Highway 17 snow covered near Marathon, Ontario?"
+
+## Update
+
+Change the version after `@` to the newest one on [NuGet](https://www.nuget.org/packages/CanadaBorderRoads.Mcp) and restart the app.
+
+Keep the version number in the settings. Without it, the .NET 11 SDK can keep running the copy it already downloaded after a new version is out.
 
 ## Run it from source
 

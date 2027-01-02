@@ -4,7 +4,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
-  <!-- NuGet package. Merging a higher Version to master publishes it to nuget.org. Change both versions in .mcp/server.json too. -->
+  <!-- NuGet package. Merging a higher Version to master publishes it to nuget.org and the MCP Registry. Change both versions in .mcp/server.json and the one in README.md too. -->
   <PropertyGroup>
     <IsPackable>true</IsPackable>
     <PackAsTool>true</PackAsTool>

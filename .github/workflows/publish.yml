@@ -1,5 +1,6 @@
-# Publishes the package to nuget.org when a merge to master raises the Version in BorderRoads.csproj
-# (raise both versions in .mcp/server.json too). Other merges publish nothing.
+# Publishes the package to nuget.org, then lists it in the MCP Registry, when a merge to master raises the
+# Version in BorderRoads.csproj (raise both versions in .mcp/server.json and the one in README.md too).
+# Other merges publish nothing.
 # If a run fails, retry it: Actions > Publish to NuGet > Run workflow.
 name: Publish to NuGet
 
@@ -32,6 +33,11 @@ jobs:
           version=$(dotnet msbuild src/BorderRoads -getProperty:Version)
           jq -e --arg v "$version" '.version == $v and .packages[0].version == $v' src/BorderRoads/.mcp/server.json \
             || { echo "::error::Both versions in .mcp/server.json must be $version"; exit 1; }
+      - name: Check that the README installs the package version
+        run: |
+          version=$(dotnet msbuild src/BorderRoads -getProperty:Version)
+          [ "$(grep -oP 'CanadaBorderRoads\.Mcp@\K[^"]+' README.md | sort -u)" = "$version" ] \
+            || { echo "::error::The install settings in README.md must use CanadaBorderRoads.Mcp@$version"; exit 1; }
       - name: Check whether this version is new
         id: check
         run: |
@@ -66,3 +72,49 @@ jobs:
         run: dotnet nuget push "artifacts/*.nupkg" --skip-duplicate --api-key "$NUGET_KEY" --source https://api.nuget.org/v3/index.json
         env:
           NUGET_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+
+  registry:
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      id-token: write # lets the MCP Registry check that this is alexan1's repository, so no token is stored
+    env:
+      SERVER_JSON: src/BorderRoads/.mcp/server.json
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check whether this version is listed
+        id: check
+        run: |
+          version=$(jq -r .version "$SERVER_JSON")
+          name=$(jq -r '.name | @uri' "$SERVER_JSON")
+          status=$(curl -sS --retry 3 -o /dev/null -w '%{http_code}' "https://registry.modelcontextprotocol.io/v0.1/servers/$name/versions/$version")
+          case "$status" in
+            200) echo "new=false" >> "$GITHUB_OUTPUT"; echo "::notice::$version is already in the MCP Registry." ;;
+            404) echo "new=true" >> "$GITHUB_OUTPUT"; echo "version=$version" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::The MCP Registry answered HTTP $status"; exit 1 ;;
+          esac
+      - name: Wait until nuget.org serves the package
+        if: steps.check.outputs.new == 'true'
+        timeout-minutes: 30
+        # The registry reads the package's README there to check who owns it.
+        run: |
+          until curl -fsS -o /dev/null "https://api.nuget.org/v3-flatcontainer/canadaborderroads.mcp/$VERSION/readme"; do
+            sleep 20
+          done
+        env:
+          VERSION: ${{ steps.check.outputs.version }}
+      - name: Download mcp-publisher
+        if: steps.check.outputs.new == 'true'
+        # To upgrade, change the version and the checksum together.
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/mcp-publisher.tar.gz" \
+            https://github.com/modelcontextprotocol/registry/releases/download/v1.8.70/mcp-publisher_linux_amd64.tar.gz
+          echo "bfdebe5c6667cf365dfc55c43c7d477f98788476a9a1075f3df3dd9e0c231a80  $RUNNER_TEMP/mcp-publisher.tar.gz" | sha256sum --check
+          tar xzf "$RUNNER_TEMP/mcp-publisher.tar.gz" -C "$RUNNER_TEMP" mcp-publisher
+      - name: List in the MCP Registry
+        if: steps.check.outputs.new == 'true'
+        run: |
+          "$RUNNER_TEMP/mcp-publisher" login github-oidc
+          "$RUNNER_TEMP/mcp-publisher" publish "$SERVER_JSON"
