@@ -13,7 +13,7 @@ public record RoadResult(
     string? Warning, string Note, string Attribution);
 
 [McpServerToolType]
-public class BorderRoadTools(BorderWaitService intoCanada, UsBorderWaitService intoUs, RoadConditionService roads)
+public class BorderRoadTools(BorderWaitService intoCanada, UsBorderWaitService intoUs, RoadConditionService roads, EsriRoadService esriRoads)
 {
     [McpServerTool(Name = "get_border_waits", ReadOnly = true, OpenWorld = true, UseStructuredContent = true)]
     [Description("Current waits at Canada-US land crossings, in both directions: entering Canada and entering the US. Covers travellers and commercial trucks. Each result says its Direction.")]
@@ -66,9 +66,9 @@ public class BorderRoadTools(BorderWaitService intoCanada, UsBorderWaitService i
     }
 
     [McpServerTool(Name = "get_road_conditions", ReadOnly = true, OpenWorld = true, UseStructuredContent = true)]
-    [Description("Current highway conditions in British Columbia (closures, incidents, weather and winter conditions) or Quebec (winter surface and visibility by road section). Worst first. Other provinces are not covered.")]
+    [Description("Current highway conditions in British Columbia (closures, incidents, weather and winter conditions), or in Alberta, Manitoba, Ontario or Quebec (road surface and visibility by road section, but not incidents). Worst first. Other provinces are not covered.")]
     public async Task<RoadResult> GetRoadConditions(
-        [Description("BC or QC.")] string province,
+        [Description("BC, AB, MB, ON or QC.")] string province,
         [Description("Highway number or name, such as '1', 'Highway 99' or '20'. Leave out for all.")] string? road = null,
         [Description("Place or region to look for, such as 'Hope' or 'Gaspésie'. Accents are optional. Leave out for all.")] string? place = null,
         [Description("BC only: also include construction and special events that do not close the road.")] bool includeConstruction = false,
@@ -78,10 +78,18 @@ public class BorderRoadTools(BorderWaitService intoCanada, UsBorderWaitService i
         var code = Text.Normalize(province) switch
         {
             "bc" or "british columbia" => "BC",
+            "ab" or "alberta" => "AB",
+            "mb" or "manitoba" => "MB",
+            "on" or "ontario" => "ON",
             "qc" or "quebec" => "QC",
-            _ => throw new McpException("Only BC and QC are covered. Do not infer conditions for other provinces from this tool."),
+            _ => throw new McpException("Only BC, AB, MB, ON and QC are covered. Do not infer conditions for other provinces from this tool."),
         };
-        var feed = await Load(() => code == "BC" ? roads.GetBcAsync(ct) : roads.GetQcAsync(ct));
+        var feed = await Load(() => code switch
+        {
+            "BC" => roads.GetBcAsync(ct),
+            "QC" => roads.GetQcAsync(ct),
+            _ => esriRoads.GetAsync(code, ct),
+        });
         var matches = feed.Data
             .Where(r => includeConstruction || r.Closure is not null || r.Type is not ("CONSTRUCTION" or "SPECIAL_EVENT"))
             .Where(r => string.IsNullOrWhiteSpace(road) || IsOn(r, road))
@@ -89,14 +97,26 @@ public class BorderRoadTools(BorderWaitService intoCanada, UsBorderWaitService i
             .OrderByDescending(r => r.Rank)
             .ToList();
         var shown = matches.Take(Math.Clamp(limit, 1, 100)).ToList();
-        return code == "BC"
-            ? new("BC", matches.Count, shown.Count, shown, feed.FetchedAt, feed.Warning,
+        var (note, attribution) = code switch
+        {
+            "BC" => (
                 "DriveBC lists events, so no report for a road means nothing was reported, not that it is clear. Closure says whether a road is closed now, closed at set hours, or only planned to close; a closure can be one ramp or short section, so read Condition, which can also mention a closure that Closure misses. Starts and Ends are UTC. Rank is only this server's sort order.",
-                "Contains information licensed under the Open Government Licence - British Columbia (DriveBC).")
-            : new("QC", matches.Count, shown.Count, shown, feed.FetchedAt, feed.Warning,
+                "Contains information licensed under the Open Government Licence - British Columbia (DriveBC)."),
+            "QC" => (
                 "Covers winter surface and visibility only, not closures or accidents: check Quebec 511 for those. Since is when the current condition began. Rank is only this server's sort order.",
-                "Source: Ministère des Transports et de la Mobilité durable du Québec, via Données Québec, CC BY 4.0. Reformatted.");
+                "Source: Ministère des Transports et de la Mobilité durable du Québec, via Données Québec, CC BY 4.0. Reformatted."),
+            "ON" => (SurfaceNote("Ontario 511 (511on.ca)"),
+                "Contains information licensed under the Open Government Licence - Ontario (Ontario 511), via Esri Canada. Reformatted."),
+            "AB" => (SurfaceNote("511 Alberta (511.alberta.ca)"),
+                "Source: 511 Alberta, Government of Alberta, via Esri Canada. Reformatted. Free to reproduce for personal and public non-commercial use only; commercial use needs the Government of Alberta's permission."),
+            _ => (SurfaceNote("Manitoba 511 (manitoba511.ca)"),
+                "Contains information from the Government of Manitoba, licensed under the OpenMB Information and Data Use License (Manitoba.ca/OpenMB), via Esri Canada. Reformatted."),
+        };
+        return new(code, matches.Count, shown.Count, shown, feed.FetchedAt, feed.Warning, note, attribution);
     }
+
+    private static string SurfaceNote(string official) =>
+        $"Covers road surface and visibility only. Collisions, construction and most closures are not included: check {official} for those. 'No Report' means the condition is unknown, not that the road is clear. Updated is the date of each report, which can be days old. Rank is only this server's sort order.";
 
     // DriveBC files smaller roads under "Other Roads" and names them only in the description.
     private static bool IsOn(RoadReport r, string road) =>
