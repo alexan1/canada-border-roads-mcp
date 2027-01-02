@@ -232,6 +232,17 @@ public class ServerTests
     }
 
     [Fact]
+    public async Task A_cached_copy_is_not_served_once_the_layer_is_too_old()
+    {
+        await _tools.GetRoadConditions("ON");
+        _stub.EsriEdited = _clock.Now.AddHours(-3);
+        _clock.Now += TimeSpan.FromMinutes(10);
+        await Assert.ThrowsAsync<McpException>(() => _tools.GetRoadConditions("ON"));
+        _stub.Down = true;
+        await Assert.ThrowsAsync<McpException>(() => _tools.GetRoadConditions("ON"));
+    }
+
+    [Fact]
     public async Task Cache_limits_calls_then_serves_old_copy_with_warning_then_fails()
     {
         await _tools.GetBorderWaits();
