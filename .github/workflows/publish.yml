@@ -1,8 +1,11 @@
-# Publishes the package to nuget.org. Start it by hand: Actions > Publish to NuGet > Run workflow.
-# It publishes the Version in BorderRoads.csproj, so raise that (and .mcp/server.json) first.
+# Publishes the package to nuget.org when a merge to master raises the Version in BorderRoads.csproj
+# (raise both versions in .mcp/server.json too). Other merges publish nothing.
+# If a run fails, retry it: Actions > Publish to NuGet > Run workflow.
 name: Publish to NuGet
 
 on:
+  push:
+    branches: [master]
   workflow_dispatch:
 
 permissions:
@@ -29,14 +32,35 @@ jobs:
           version=$(dotnet msbuild src/BorderRoads -getProperty:Version)
           jq -e --arg v "$version" '.version == $v and .packages[0].version == $v' src/BorderRoads/.mcp/server.json \
             || { echo "::error::Both versions in .mcp/server.json must be $version"; exit 1; }
-      - run: dotnet test
-      - run: dotnet pack src/BorderRoads -c Release -o artifacts
+      - name: Check whether this version is new
+        id: check
+        run: |
+          version=$(dotnet msbuild src/BorderRoads -getProperty:Version)
+          published=$(curl -fsS --retry 3 https://api.nuget.org/v3-flatcontainer/canadaborderroads.mcp/index.json | jq -er '.versions[]')
+          newest=$(printf '%s\n' "$published" | sort -V | tail -n 1)
+          if grep -qxF "$version" <<< "$published"; then
+            echo "new=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::$version is already on nuget.org. Nothing to publish."
+          elif [ "$(printf '%s\n' "$newest" "$version" | sort -V | tail -n 1)" = "$version" ]; then
+            echo "new=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::Publishing $version. The newest on nuget.org is $newest."
+          else
+            echo "::error::$version is lower than $newest, the newest on nuget.org. Nothing was published."
+            exit 1
+          fi
+      - if: steps.check.outputs.new == 'true'
+        run: dotnet test
+      - if: steps.check.outputs.new == 'true'
+        run: dotnet pack src/BorderRoads -c Release -o artifacts
       - name: Get a short-lived NuGet key
         id: login
+        if: steps.check.outputs.new == 'true'
         uses: NuGet/login@v1
         with:
           user: alexan1
       - name: Publish
-        run: dotnet nuget push "artifacts/*.nupkg" --api-key "$NUGET_KEY" --source https://api.nuget.org/v3/index.json
+        if: steps.check.outputs.new == 'true'
+        # nuget.org takes a few minutes to list a new version, so a merge right after a release can get here again.
+        run: dotnet nuget push "artifacts/*.nupkg" --skip-duplicate --api-key "$NUGET_KEY" --source https://api.nuget.org/v3/index.json
         env:
           NUGET_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
