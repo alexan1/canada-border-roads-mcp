@@ -37,11 +37,13 @@ jobs:
         run: |
           version=$(dotnet msbuild src/BorderRoads -getProperty:Version)
           published=$(curl -fsS --retry 3 https://api.nuget.org/v3-flatcontainer/canadaborderroads.mcp/index.json | jq -er '.versions[]')
-          newest=$(printf '%s\n' "$published" | sort -V | tail -n 1)
+          # sort -V puts 1.1.0-rc.1 after 1.1.0, but "~" sorts before the plain version, as NuGet does.
+          highest() { sed 's/-/~/' | sort -V | tail -n 1 | sed 's/~/-/'; }
+          newest=$(highest <<< "$published")
           if grep -qxF "$version" <<< "$published"; then
             echo "new=false" >> "$GITHUB_OUTPUT"
             echo "::notice::$version is already on nuget.org. Nothing to publish."
-          elif [ "$(printf '%s\n' "$newest" "$version" | sort -V | tail -n 1)" = "$version" ]; then
+          elif [ "$(printf '%s\n' "$newest" "$version" | highest)" = "$version" ]; then
             echo "new=true" >> "$GITHUB_OUTPUT"
             echo "::notice::Publishing $version. The newest on nuget.org is $newest."
           else
