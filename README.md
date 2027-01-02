@@ -5,7 +5,7 @@ A small MCP server in C# that lets an AI app answer "can I drive there today?" f
 | Tool | What it answers |
 | --- | --- |
 | `get_border_waits` | Waits at Canada-US land crossings in both directions, for travellers and trucks |
-| `get_road_conditions` | Highway reports for BC (closures, incidents, winter conditions) and Quebec (winter surface and visibility) |
+| `get_road_conditions` | Highway reports for BC (closures, incidents, winter conditions) and for Alberta, Manitoba, Ontario and Quebec (road surface and visibility) |
 
 No API key is needed. Each source is downloaded at most once every five minutes.
 
@@ -24,7 +24,7 @@ You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). A
 
 The first start downloads the package from NuGet, so it can take a little longer.
 
-Try asking: "How long is the wait at the Peace Bridge?" or "How is Highway 1 in BC right now?"
+Try asking: "How long is the wait at the Peace Bridge?" or "How is Highway 1 in BC right now?" or "Is Highway 17 snow covered near Marathon, Ontario?"
 
 ## Run it from source
 
@@ -45,6 +45,8 @@ To run it over HTTP instead, use `dotnet publish/BorderRoads.dll --http`. The ad
 - The US feed gives a time but no date, so a US report over a day old looks newer than it is.
 - DriveBC lists events. Check whether a closure is marked as closed now, closed at set hours, or planned. No report for a road does not mean the road is clear.
 - Quebec data covers winter surface and visibility, not closures or accidents.
+- Alberta, Manitoba and Ontario data covers road surface and visibility, not collisions, construction or most closures. It comes through Esri Canada, which copies it every 15 minutes. If that copy is over three hours old, the server reports the source as unavailable instead of showing old conditions.
+- The other provinces and the territories are not covered.
 - Check official sources before you drive.
 
 ## Tests
@@ -57,6 +59,9 @@ To run it over HTTP instead, use `dotnet publish/BorderRoads.dll --http`. The ad
 - [US Customs and Border Protection border wait times](https://catalog.data.gov/dataset/cbp-border-wait-times), listed as a US government work.
 - Contains information licensed under the Open Government Licence - British Columbia: [DriveBC Open511](https://api.open511.gov.bc.ca/help).
 - Ministère des Transports et de la Mobilité durable du Québec, [winter road conditions](https://www.donneesquebec.ca/recherche/dataset/condition-routiere-hivernale-du-reseau-routier-mtq), CC BY 4.0.
+- Contains information licensed under the [Open Government Licence - Ontario](https://www.ontario.ca/page/open-government-licence-ontario): [Ontario 511](https://511on.ca), via [Esri Canada](https://www.arcgis.com/home/item.html?id=6982052d57d944cc9efa0378841fd10a).
+- Contains information from the Government of Manitoba, licensed under the [OpenMB Information and Data Use License](https://www.gov.mb.ca/asset_library/en/legal/OpenMB-Information-Data-Use-Licence.pdf): [Manitoba 511](https://www.manitoba511.ca), via [Esri Canada](https://www.arcgis.com/home/item.html?id=0c86269e06024d67a753fd3337c00a02).
+- [511 Alberta](https://511.alberta.ca), Government of Alberta, via [Esri Canada](https://www.arcgis.com/home/item.html?id=092290a24e14457fad68ca404f00b477). **Personal and public non-commercial use only.** Commercial use needs the Government of Alberta's [written permission](https://511.alberta.ca/about/about).
 
 <!-- Lets the MCP Registry check who owns the NuGet package. -->
 <!-- mcp-name: io.github.alexan1/canada-border-roads-mcp -->

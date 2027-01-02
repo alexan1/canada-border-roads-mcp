@@ -47,15 +47,46 @@ public class ServerTests
         ]
         """;
 
+    private const string On = """
+        {"features":[
+          {"attributes":{"LocationDescription":"From Marathon to Mobert ","Visibility":"Good","Drifting":"No","Region":"NWR - Marathon","RoadwayName":"17","LastUpdated":"2026-12-21","Condition":"Bare and wet road"}},
+          {"attributes":{"LocationDescription":"From Wawa to White River","Visibility":"Good","Drifting":"Yes","Region":"NWR - Wawa","RoadwayName":"17","LastUpdated":"2026-12-21","Condition":"Snow packed"}}
+        ]}
+        """;
+
+    private const string Ab1 = """
+        {"exceededTransferLimit":true,"features":[
+          {"attributes":{"LocationDescription":"A to B","Primary_Condition":"Ptly Cvd Snw","Secondary_Conditions":null,"Visibility":"Poor","AreaName":"JASPER","RoadwayName":"Hwy  16","LastUpdated":"2026-12-21"}}
+        ]}
+        """;
+
+    private const string Ab2 = """
+        {"features":[
+          {"attributes":{"LocationDescription":"B to C","Primary_Condition":"No Report","Secondary_Conditions":null,"Visibility":null,"AreaName":"JASPER","RoadwayName":"Hwy 16","LastUpdated":"2026-12-18"}},
+          {"attributes":{"LocationDescription":"C to D","Primary_Condition":"Closed","Secondary_Conditions":null,"Visibility":null,"AreaName":"JASPER","RoadwayName":"Cavell Road","LastUpdated":"2026-12-18"}}
+        ]}
+        """;
+
+    private const string Mb = """
+        {"features":[
+          {"attributes":{"LocationDescription":"A to B","Primary_Condition":"Ice Covered","Secondary_Conditions":"Swirling Snow,Fog","Visibility":"Fair","AreaName":"Western","RoadwayName":"HWY-10","LastUpdated":"2026-12-21"}}
+        ]}
+        """;
+
     private sealed class Stub : HttpMessageHandler
     {
         public int Calls;
         public bool Down;
         public string? DownHost;
+        public DateTimeOffset EsriEdited = new(2026, 12, 22, 2, 40, 0, TimeSpan.Zero);
+        private string Esri(Uri u) =>
+            !u.AbsolutePath.EndsWith("/query") ? $$"""{"editingInfo":{"dataLastEditDate":{{EsriEdited.ToUnixTimeMilliseconds()}} } }"""
+            : u.AbsolutePath.Contains("Ontario") ? On : u.AbsolutePath.Contains("Manitoba") ? Mb
+            : u.Query.Contains("resultOffset=0&") ? Ab1 : Ab2;
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct)
         {
             Calls++;
-            var body = r.RequestUri!.Host switch { "www.cbsa-asfc.gc.ca" => Csv, "bwt.cbp.gov" => Us, "api.open511.gov.bc.ca" => Bc, _ => Qc };
+            var body = r.RequestUri!.Host switch { "www.cbsa-asfc.gc.ca" => Csv, "bwt.cbp.gov" => Us, "api.open511.gov.bc.ca" => Bc, "services.arcgis.com" => Esri(r.RequestUri), _ => Qc };
             return Task.FromResult(new HttpResponseMessage(Down || DownHost == r.RequestUri.Host ? HttpStatusCode.BadGateway : HttpStatusCode.OK) { Content = new StringContent(body) });
         }
     }
@@ -74,7 +105,7 @@ public class ServerTests
     {
         var http = new HttpClient(_stub);
         var cache = new FeedCache(_clock);
-        _tools = new(new BorderWaitService(http, cache, _clock), new UsBorderWaitService(http, cache, _clock), new RoadConditionService(http, cache, _clock));
+        _tools = new(new BorderWaitService(http, cache, _clock), new UsBorderWaitService(http, cache, _clock), new RoadConditionService(http, cache, _clock), new EsriRoadService(http, cache, _clock));
     }
 
     [Fact]
@@ -168,7 +199,37 @@ public class ServerTests
 
     [Fact]
     public async Task Other_provinces_are_refused() =>
-        await Assert.ThrowsAsync<McpException>(() => _tools.GetRoadConditions("ON"));
+        await Assert.ThrowsAsync<McpException>(() => _tools.GetRoadConditions("SK"));
+
+    [Fact]
+    public async Task On_reads_its_own_columns_and_sorts_worst_first()
+    {
+        var r = await _tools.GetRoadConditions("Ontario", "Highway 17");
+        Assert.Equal(["Snow packed (Drifting snow)", "Bare and wet road"], r.Reports.Select(x => x.Condition));
+        Assert.Equal(("Highway 17", "From Marathon to Mobert", "NWR - Marathon"), (r.Reports[1].Road, r.Reports[1].Section, r.Reports[1].Area));
+    }
+
+    [Fact]
+    public async Task Ab_reads_every_page_expands_terms_and_puts_closures_first()
+    {
+        var r = await _tools.GetRoadConditions("AB");
+        Assert.Equal(["Closed", "Partly Covered Snow", "No Report"], r.Reports.Select(x => x.Condition));
+        Assert.Equal(["closed now", null, null], r.Reports.Select(x => x.Closure));
+        Assert.Equal(2, (await _tools.GetRoadConditions("AB", "16")).Matched);
+        Assert.Contains("non-commercial", r.Attribution);
+    }
+
+    [Fact]
+    public async Task Mb_adds_secondary_conditions() =>
+        Assert.Equal("Ice Covered (Swirling Snow, Fog)", Assert.Single((await _tools.GetRoadConditions("MB", "10")).Reports).Condition);
+
+    [Fact]
+    public async Task A_layer_that_stopped_updating_is_refused()
+    {
+        _stub.EsriEdited = _clock.Now.AddDays(-30);
+        var ex = await Assert.ThrowsAsync<McpException>(() => _tools.GetRoadConditions("ON"));
+        Assert.Contains("unavailable", ex.Message);
+    }
 
     [Fact]
     public async Task Cache_limits_calls_then_serves_old_copy_with_warning_then_fails()

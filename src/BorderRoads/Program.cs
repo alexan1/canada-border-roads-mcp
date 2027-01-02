@@ -36,5 +36,6 @@ static IMcpServerBuilder AddServices(IServiceCollection services)
     services.AddSingleton<BorderWaitService>();
     services.AddSingleton<UsBorderWaitService>();
     services.AddSingleton<RoadConditionService>();
+    services.AddSingleton<EsriRoadService>();
     return services.AddMcpServer().WithTools<BorderRoadTools>();
 }

@@ -27,5 +27,5 @@ public static partial class Text
     }
 
     [GeneratedRegex(@"\s+")] private static partial Regex Spaces();
-    [GeneratedRegex(@"\b(highway|hwy|route|autoroute|road|bc|qc)\b")] private static partial Regex RoadWord();
+    [GeneratedRegex(@"\b(highway|hwy|route|autoroute|road|bc|ab|mb|on|qc)\b")] private static partial Regex RoadWord();
 }
